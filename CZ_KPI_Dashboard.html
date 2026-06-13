@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KPI Dashboard – Catharina Ziekenhuis</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background: #f0f2f5; min-height: 100vh; padding: 16px; }
+  .dash { max-width: 1400px; margin: 0 auto; }
+  .titlebar { background: #1F4E79; padding: 14px 20px; border-radius: 10px 10px 0 0; }
+  .titlebar h1 { font-size: 17px; font-weight: 600; color: #fff; margin-bottom: 3px; }
+  .titlebar p { font-size: 11.5px; color: #B5D4F4; }
+  .toolbar { background: #fff; border: 0.5px solid #ddd; border-top: none; padding: 10px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border-radius: 0 0 0 0; }
+  .toolbar label { font-size: 12px; color: #666; font-weight: 500; }
+  .toolbar select { font-size: 12px; padding: 5px 10px; border-radius: 6px; border: 1px solid #ccc; background: #fff; color: #222; cursor: pointer; }
+  .toolbar select:hover { border-color: #1F4E79; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 12px 0; }
+  .kpi { background: #fff; border-radius: 8px; padding: 14px 16px; border: 0.5px solid #e0e0e0; border-left: 4px solid #ccc; transition: box-shadow .2s; }
+  .kpi:hover { box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .kpi.red-kpi { border-left-color: #C00000; }
+  .kpi.amber-kpi { border-left-color: #BA7517; }
+  .kpi.green-kpi { border-left-color: #375623; }
+  .kpi-label { font-size: 11px; color: #888; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .4px; }
+  .kpi-val { font-size: 26px; font-weight: 600; line-height: 1.1; }
+  .kpi-unit { font-size: 10.5px; color: #aaa; margin-top: 2px; }
+  .kpi-trend { font-size: 11px; font-weight: 600; margin-top: 5px; }
+  .red { color: #C00000; } .amber { color: #BA7517; } .green { color: #375623; }
+  .charts-top { display: grid; grid-template-columns: 5fr 3fr 3fr; gap: 10px; margin-bottom: 10px; }
+  .charts-bot { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .card { background: #fff; border-radius: 10px; border: 0.5px solid #e0e0e0; padding: 14px 16px; }
+  .card-title { font-size: 12.5px; font-weight: 600; color: #222; margin-bottom: 2px; }
+  .card-sub { font-size: 10.5px; color: #999; margin-bottom: 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; font-size: 10.5px; color: #666; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .leg { width: 11px; height: 11px; border-radius: 2px; flex-shrink: 0; }
+  .leg-dash { width: 16px; height: 0; border-top: 2.5px dashed #C00000; flex-shrink: 0; }
+  .footer { text-align: center; font-size: 10px; color: #bbb; margin-top: 12px; padding-bottom: 4px; }
+  .dikar { background: #EAF2FF; border-left: 4px solid #1F4E79; border-radius: 0 6px 6px 0; padding: 10px 14px; margin-top: 10px; font-size: 11.5px; color: #1F4E79; line-height: 1.8; }
+  .dikar strong { font-weight: 600; }
+  @media (max-width: 900px) {
+    .charts-top { grid-template-columns: 1fr; }
+    .charts-bot { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="dash">
+  <div class="titlebar">
+    <h1>Tactisch KPI Dashboard – Catharina Ziekenhuis</h1>
+    <p>Wachttijden lopen op door personeelstekort, ziekteverzuim en verlof &nbsp;·&nbsp; Periode 2023–2024 &nbsp;·&nbsp; Bron: interne registratie</p>
+  </div>
+
+  <div class="toolbar">
+    <label>Afdeling:</label>
+    <select id="f-afd">
+      <option value="all">Alle afdelingen</option>
+      <option value="Cardiologie">Cardiologie</option>
+      <option value="Orthopedie">Orthopedie</option>
+      <option value="Neurologie">Neurologie</option>
+      <option value="Interne Geneeskunde">Interne Geneeskunde</option>
+    </select>
+    <label>Jaar:</label>
+    <select id="f-jaar">
+      <option value="all">2023 + 2024</option>
+      <option value="2023">2023</option>
+      <option value="2024">2024</option>
+    </select>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi" id="kpi1"><div class="kpi-label">Gem. wachttijd</div><div class="kpi-val" id="kv1">–</div><div class="kpi-unit">dagen (norm ≤ 21)</div><div class="kpi-trend" id="kt1"></div></div>
+    <div class="kpi" id="kpi2"><div class="kpi-label">Capaciteitsbenutting</div><div class="kpi-val" id="kv2">–</div><div class="kpi-unit">% (kritiek &gt; 90%)</div><div class="kpi-trend" id="kt2"></div></div>
+    <div class="kpi" id="kpi3"><div class="kpi-label">Ziekteverzuim</div><div class="kpi-val" id="kv3">–</div><div class="kpi-unit">% (norm ≤ 5%)</div><div class="kpi-trend" id="kt3"></div></div>
+    <div class="kpi" id="kpi4"><div class="kpi-label">Open vacatures</div><div class="kpi-val" id="kv4">–</div><div class="kpi-unit">posities</div><div class="kpi-trend" id="kt4"></div></div>
+    <div class="kpi" id="kpi5"><div class="kpi-label">Patiënttevredenheid</div><div class="kpi-val" id="kv5">–</div><div class="kpi-unit">/ 10 (norm ≥ 7.5)</div><div class="kpi-trend" id="kt5"></div></div>
+  </div>
+
+  <div class="charts-top">
+    <div class="card">
+      <div class="card-title">Wachttijd vs. Treeknorm (21 dagen)</div>
+      <div class="card-sub">Per afdeling per maand – rode stippellijn = norm</div>
+      <div class="legend" id="leg-wacht"></div>
+      <div style="position:relative;height:210px"><canvas id="c-wacht"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Wachtlijst per afdeling</div>
+      <div class="card-sub">Gem. patiënten op wachtlijst</div>
+      <div class="legend" id="leg-wl"></div>
+      <div style="position:relative;height:210px"><canvas id="c-wl"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">FTE beschikbaar vs. ingepland (2024)</div>
+      <div class="card-sub">Rood = daadwerkelijk inzetbaar (excl. vacatures)</div>
+      <div class="legend"><span><span class="leg" style="background:#1F4E79"></span>Beschikbaar</span><span><span class="leg" style="background:#C00000"></span>Ingepland</span></div>
+      <div style="position:relative;height:210px"><canvas id="c-fte"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-bot">
+    <div class="card">
+      <div class="card-title">Ziekteverzuim &amp; verlof per maand</div>
+      <div class="card-sub">% gestapeld – totale uitval personeel</div>
+      <div class="legend"><span><span class="leg" style="background:#C00000"></span>Ziekteverzuim</span><span><span class="leg" style="background:rgba(226,75,74,0.35);border:1px solid #E24B4A"></span>Verlof</span></div>
+      <div style="position:relative;height:160px"><canvas id="c-ziek"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Openstaande vacatures over tijd</div>
+      <div class="card-sub">Gem. per afdeling per maand</div>
+      <div style="position:relative;height:160px"><canvas id="c-vac"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Uitgestelde behandelingen</div>
+      <div class="card-sub">Totaal alle afdelingen per maand</div>
+      <div style="position:relative;height:160px"><canvas id="c-uitg"></canvas></div>
+    </div>
+  </div>
+
+  <div class="dikar">
+    <strong>Verhaallogica (DIKAR):</strong>&nbsp;
+    Ziekteverzuim ↑ &amp; Vacatures ↑ &nbsp;→&nbsp; FTE uitval ↑ &nbsp;→&nbsp; Capaciteitsbenutting ↑ &nbsp;→&nbsp; Wachttijden ↑ &nbsp;→&nbsp; Wachtlijst ↑ &amp; Patiënttevredenheid ↓
+  </div>
+
+  <div class="footer">Catharina Ziekenhuis &nbsp;·&nbsp; Tactisch KPI Dashboard &nbsp;·&nbsp; Informatiemanagement 2024–2025</div>
+</div>
+
+<script>
+const MAANDEN=['Jan','Feb','Mrt','Apr','Mei','Jun','Jul','Aug','Sep','Okt','Nov','Dec'];
+const AFDS=['Cardiologie','Orthopedie','Neurologie','Interne Geneeskunde'];
+const AFD_FACTOR={Cardiologie:1.2,Orthopedie:1.4,Neurologie:1.1,'Interne Geneeskunde':1.0};
+const FTE_BASIS={Cardiologie:22,Orthopedie:18,Neurologie:16,'Interne Geneeskunde':24};
+const AFD_COLORS=['#185FA5','#3B6D11','#854F0B','#733356'];
+
+function seeded(seed){let s=seed;return()=>{s=(s*9301+49297)%233280;return s/233280};}
+
+const DATA=[];
+for(let jaar of [2023,2024])for(let mi=0;mi<12;mi++)for(let ai=0;ai<AFDS.length;ai++){
+  const afd=AFDS[ai],r=seeded(jaar*1000+mi*10+ai*100),p=((jaar-2023)*12+mi)/23,af=AFD_FACTOR[afd];
+  DATA.push({jaar,mi,afd,ai,
+    wacht:+(14+p*16*af+(r()-.5)*3).toFixed(1),
+    ziek:+(4+p*4.5+(r()-.3)*1.3).toFixed(1),
+    verlof:+(6+(r()-.5)*3).toFixed(1),
+    vac:Math.min(6,Math.round(1+p*4*af+r())),
+    cap:+Math.min(99,75+p*18+(r()-.5)*6).toFixed(1),
+    uitg:Math.round((14+p*16*af)*3.5+(r()-.3)*5),
+    tev:+(8.2-p*1.4-r()*.3).toFixed(1),
+    wl:Math.round(80+p*120*af+(r()-.5)*20),
+    fte_b:FTE_BASIS[afd],
+    fte_i:FTE_BASIS[afd]-Math.min(6,Math.round(1+p*4*af+r()))
+  });
+}
+
+function avg(rows,k){return rows.length?rows.reduce((s,r)=>s+r[k],0)/rows.length:0;}
+function sum(rows,k){return rows.reduce((s,r)=>s+r[k],0);}
+
+let charts={};
+function kill(){Object.values(charts).forEach(c=>c&&c.destroy());charts={};}
+
+function filtered(){
+  const afd=document.getElementById('f-afd').value,jaar=document.getElementById('f-jaar').value;
+  return DATA.filter(r=>(afd==='all'||r.afd===afd)&&(jaar==='all'||r.jaar===+jaar));
+}
+function xLabels(){
+  const jaar=document.getElementById('f-jaar').value,years=jaar==='all'?[2023,2024]:[+jaar];
+  return years.flatMap(j=>MAANDEN.map(m=>m+"'"+(j===2024?'24':'23')));
+}
+
+function update(){
+  const fd=filtered();
+  const afd=document.getElementById('f-afd').value,jaar=document.getElementById('f-jaar').value;
+  const years=jaar==='all'?[2023,2024]:[+jaar];
+
+  const w=+avg(fd,'wacht').toFixed(1),cap=+avg(fd,'cap').toFixed(1),
+        z=+avg(fd,'ziek').toFixed(1),v=Math.round(avg(fd,'vac')*AFDS.length),
+        t=+avg(fd,'tev').toFixed(1);
+
+  function setKPI(n,val,unit,cls,trend){
+    document.getElementById('kv'+n).textContent=val+unit;
+    document.getElementById('kv'+n).className='kpi-val '+cls;
+    document.getElementById('kt'+n).textContent=trend;
+    document.getElementById('kt'+n).className='kpi-trend '+cls;
+    document.getElementById('kpi'+n).className='kpi '+cls+'-kpi';
+  }
+  setKPI(1,w,'d',w>21?'red':w>18?'amber':'green',w>21?'↑ boven norm':'✓ binnen norm');
+  setKPI(2,cap,'%',cap>90?'red':cap>80?'amber':'green',cap>90?'↑ kritiek':'↑ stijgend');
+  setKPI(3,z,'%',z>5?'red':z>4?'amber':'green',z>5?'↑ hoog':'⚠ let op');
+  setKPI(4,v,'',v>6?'red':v>3?'amber':'green','↑ stijgend');
+  setKPI(5,t,'',t<7.5?'red':t<8?'amber':'green','↓ dalend');
+
+  kill();
+  const xl=xLabels();
+  const afdsShown=afd==='all'?AFDS:[afd];
+
+  // wachttijd
+  const wDS=afdsShown.map((a)=>{
+    const col=AFD_COLORS[AFDS.indexOf(a)];
+    return{label:a,data:years.flatMap(j=>MAANDEN.map((_,mi)=>{
+      const sub=DATA.filter(r=>r.jaar===j&&r.mi===mi&&r.afd===a);
+      return sub.length?+avg(sub,'wacht').toFixed(1):null;
+    })),borderColor:col,backgroundColor:'transparent',borderWidth:2.5,pointRadius:2.5,tension:.3};
+  });
+  wDS.push({label:'Norm 21d',data:Array(xl.length).fill(21),borderColor:'#C00000',borderWidth:1.5,borderDash:[5,4],pointRadius:0,tension:0});
+
+  document.getElementById('leg-wacht').innerHTML=
+    afdsShown.map(a=>`<span><span class="leg" style="background:${AFD_COLORS[AFDS.indexOf(a)]}"></span>${a.split(' ')[0]}</span>`).join('')+
+    `<span><span class="leg-dash"></span>Norm 21d</span>`;
+
+  charts.wacht=new Chart(document.getElementById('c-wacht'),{type:'line',data:{labels:xl,datasets:wDS},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.parsed.y+' d'}}},
+      scales:{x:{ticks:{font:{size:9},autoSkip:true,maxTicksLimit:14,maxRotation:45}},y:{min:8,max:36,ticks:{font:{size:9}},title:{display:true,text:'dagen',font:{size:9}}}}}});
+
+  // wachtlijst
+  const wlAfds=afd==='all'?AFDS:[afd];
+  document.getElementById('leg-wl').innerHTML=years.map((j,ji)=>`<span><span class="leg" style="background:${ji===0?'#185FA5':'#C00000'}"></span>${j}</span>`).join('');
+  charts.wl=new Chart(document.getElementById('c-wl'),{type:'bar',
+    data:{labels:wlAfds.map(a=>a.split(' ')[0]),datasets:years.map((j,ji)=>({
+      label:String(j),data:wlAfds.map(a=>Math.round(avg(DATA.filter(r=>r.afd===a&&r.jaar===j),'wl'))),
+      backgroundColor:ji===0?'#185FA5':'#C00000',borderRadius:4}))},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{font:{size:9}}},y:{ticks:{font:{size:9}},title:{display:true,text:'patiënten',font:{size:9}}}}}});
+
+  // FTE
+  const fteAfds=afd==='all'?AFDS:[afd];
+  const fteB=fteAfds.map(a=>FTE_BASIS[a]);
+  const fteI=fteAfds.map(a=>+avg(DATA.filter(r=>r.afd===a&&r.jaar===2024),'fte_i').toFixed(1));
+  charts.fte=new Chart(document.getElementById('c-fte'),{type:'bar',
+    data:{labels:fteAfds.map(a=>a.split(' ')[0]),datasets:[
+      {label:'Beschikbaar',data:fteB,backgroundColor:'#1F4E79',borderRadius:4},
+      {label:'Ingepland',data:fteI,backgroundColor:'#C00000',borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+      tooltip:{callbacks:{afterLabel:c=>{if(c.datasetIndex===1)return'Tekort: -'+(fteB[c.dataIndex]-c.parsed.y).toFixed(0)+' FTE';return'';} }}},
+      scales:{x:{ticks:{font:{size:9}}},y:{ticks:{font:{size:9}},title:{display:true,text:'FTE',font:{size:9}}}}}});
+
+  // ziekteverzuim
+  const zP=years.flatMap(j=>MAANDEN.map((_,mi)=>+avg(DATA.filter(r=>r.jaar===j&&r.mi===mi&&(afd==='all'||r.afd===afd)),'ziek').toFixed(1)));
+  const vP=years.flatMap(j=>MAANDEN.map((_,mi)=>+avg(DATA.filter(r=>r.jaar===j&&r.mi===mi&&(afd==='all'||r.afd===afd)),'verlof').toFixed(1)));
+  charts.ziek=new Chart(document.getElementById('c-ziek'),{type:'bar',
+    data:{labels:xl,datasets:[{label:'Ziekteverzuim',data:zP,backgroundColor:'#C00000',stack:'s'},{label:'Verlof',data:vP,backgroundColor:'rgba(226,75,74,0.3)',stack:'s'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{stacked:true,ticks:{font:{size:9},autoSkip:true,maxTicksLimit:12,maxRotation:45}},y:{stacked:true,max:16,ticks:{font:{size:9}},title:{display:true,text:'%',font:{size:9}}}}}});
+
+  // vacatures
+  const vacP=years.flatMap(j=>MAANDEN.map((_,mi)=>+avg(DATA.filter(r=>r.jaar===j&&r.mi===mi&&(afd==='all'||r.afd===afd)),'vac').toFixed(1)));
+  charts.vac=new Chart(document.getElementById('c-vac'),{type:'line',
+    data:{labels:xl,datasets:[{label:'Vacatures',data:vacP,borderColor:'#C00000',backgroundColor:'rgba(192,0,0,.08)',fill:true,borderWidth:2.5,tension:.3,pointRadius:2.5}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{font:{size:9},autoSkip:true,maxTicksLimit:12,maxRotation:45}},y:{min:0,max:7,ticks:{font:{size:9},stepSize:1}}}}});
+
+  // uitgesteld
+  const uitgP=years.flatMap(j=>MAANDEN.map((_,mi)=>Math.round(sum(DATA.filter(r=>r.jaar===j&&r.mi===mi&&(afd==='all'||r.afd===afd)),'uitg'))));
+  charts.uitg=new Chart(document.getElementById('c-uitg'),{type:'bar',
+    data:{labels:xl,datasets:[{label:'Uitgesteld',data:uitgP,backgroundColor:'#854F0B',borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{font:{size:9},autoSkip:true,maxTicksLimit:12,maxRotation:45}},y:{ticks:{font:{size:9}}}}}});
+}
+
+document.getElementById('f-afd').addEventListener('change',update);
+document.getElementById('f-jaar').addEventListener('change',update);
+update();
+</script>
+</body>
+</html>
